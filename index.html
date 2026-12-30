@@ -13,7 +13,7 @@ summary{cursor:pointer}
   #tip{transition:opacity 95ms ease-out}
   #tip[hidden]{display:block;opacity:0;visibility:hidden;transition:opacity 95ms ease-out,visibility 0s 95ms}
 }
-</style>
+#more{margin:12px 0}#more button{margin:2px}#more button:disabled{background:#006957;color:white;cursor:default}</style>
 <main><header><div><small>City of Toronto / Approved operating budget</small><h1>Where the money goes</h1></div>
 <div class=controls><label>Year<select id=year></select></label><label>Service area<select id=area></select></label><label>Programs<select id=mode><option>Grouped</option><option>Show all</option></select></label><button id=reset>Reset</button></div></header>
 <div class=stats><div style="color:#027361"><small>City revenue</small><b id=rev></b></div><div><small>Reported spending</small><b id=exp></b></div><div id=selection><small>Selected spending</small><b id=sel></b></div><p id=note></p></div>
@@ -21,7 +21,9 @@ summary{cursor:pointer}
 <div class=chart><svg id=plot role=group aria-label="Toronto budget flows from revenue sources through city totals to service areas, programs and expenses"></svg></div>
 <footer><span id=caption></span><a href="https://github.com/ryanfeeley/toronto-budget-visualizer/blob/HEAD/src/about.md" target=_blank>Source and methodology ↗</a></footer>
 <section id="funds"><header><div><small>Revenue by program</small><h2 id="heading"></h2></div><label>Revenue source<select id="source"></select></label></header>
-<p id="explain"></p><div id="list"></div></section>
+<div id="more"><button type="button">Fines &amp; penalties</button> <button type="button">Building licences &amp; permits</button> <button type="button">User fees &amp; licences</button>
+<details><summary>Where do police auction proceeds go?</summary>
+<p>The <a href="https://tpsb.ca/home/about/policies-by-laws/board-policies/special-fund/">Toronto Police Service Board’s Special Fund</a> receives proceeds from property sales. Its <a href="https://tpsb.ca/wp-content/uploads/2026/04/Public-Agenda-April-13-2026.pdf#page=167">2025 unaudited statement</a> reports $278,962 in auction proceeds less $127,901 in overhead, leaving <strong>$151,061</strong>. October through December proceeds were estimated. These figures are separate from the 2026 operating budget shown here.</p></details></div><p id="explain"></p><div id="list"></div></section>
 <details><summary>View amounts by program and expense</summary><div style="overflow:auto"><table><thead><tr><th>Service area</th><th>Program</th><th>Expense</th><th>CAD</th></tr></thead><tbody id=rows></tbody></table></div></details>
 <footer><span>Independent visualization based on <a href="https://github.com/zacktayloruwo/toronto-budget-visualizer">Zack Taylor’s Toronto Budget Visualizer</a> · <a href="https://github.com/ryanfeeley/toronto-budget-visualizer">GitHub fork</a></span><a href="https://open.toronto.ca/dataset/budget-operating-budget-program-summary-by-expenditure-category/">Contains information licensed under the Open Government Licence – Toronto</a></footer></main><div id=tip hidden></div>
 <script>
@@ -35,14 +37,33 @@ for(let y=2026;y>=2011;y--)year.add(new Option(y,y));
 area.add(new Option('All service areas',''));Object.keys(palette).forEach(k=>area.add(new Option(k,k)));
 function el(tag,attrs={},str='',parent=svg){let e=document.createElementNS(svg.namespaceURI,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);if(str)e.textContent=str;parent.append(e);return e}
 const source=$('source'),feeName='User fees & licences';
+// 2026 City workbook, Open Data sheet. Move amounts out of their parent before grouping.
+const extraLines=[["Other revenue", "Court Services", "Fines & penalties", 1775171.19, "Court Case Management · Fines"], ["Other revenue", "Court Services", "Fines & penalties", 5535390.21, "Default Fine Collection Management · Fines"], ["Other revenue", "Court Services", "Fines & penalties", 27365704.6, "Provincial Offences & Tribunal Dispute Resolution · Fines"], ["Other revenue", "Municipal Licensing & Standards", "Fines & penalties", 69972.83, "Animal Services · Fines"], ["Other revenue", "Municipal Licensing & Standards", "Interest income", 2376.18, "Licences & Permits · Interest Income"], ["Other revenue", "Municipal Licensing & Standards", "Fines & penalties", 3507.87, "Licences & Permits · Penalty Revenue"], ["Other revenue", "Non-Program Revenues", "Fines & penalties", 157940000.01, "Corporate Accounts · Fines"], ["Other taxes", "Non-Program Revenues", "Hotel & lodging tax", 143126400, "Corporate Accounts · Hotel and Lodging Ta"], ["Other revenue", "Non-Program Revenues", "Interest income", 59279999.69, "Corporate Accounts · Interest Income"], ["Other revenue", "Non-Program Revenues", "Investment income", 250000000.22, "Corporate Accounts · Investment Income"], ["Other taxes", "Non-Program Revenues", "Municipal land transfer tax", 849938024, "Corporate Accounts · Mun Land Transfer Ta"], ["Other taxes", "Non-Program Revenues", "Third-party sign tax", 10710761, "Corporate Accounts · Third Party Sign Tax"], ["Other revenue", "Parks and Recreation", "Interest income", 4250, "Parks · Interest Income"], ["User fees & licences", "Toronto Building", "Building licences & permits", 28235905.81, "Building Inspections · Licenses & Permits"], ["User fees & licences", "Toronto Building", "Building licences & permits", 7075422.78, "Building Investigations · Licenses & Permits"], ["User fees & licences", "Toronto Building", "Building licences & permits", 931070.04, "Sign Tax Billing & Collection · Licenses & Permits"], ["User fees & licences", "Toronto Building", "Building licences & permits", 8073203.05, "Building Information · Licenses & Permits"], ["User fees & licences", "Toronto Building", "Building licences & permits", 29408301.86, "Building Permits · Licenses & Permits"], ["User fees & licences", "Toronto Building", "Building licences & permits", 6372987.38, "Preliminary Review · Licenses & Permits"]];
+function splitSources(rows){
+ const result=rows.map(r=>r.slice());
+ for(const [parent,program,label,value,line] of extraLines){
+   const from=result.find(r=>r[3]===program&&r[4]===parent);
+   from[5]=Math.round((from[5]-value)*100)/100;
+   result.push([...from.slice(0,4),label,value,line]);
+ }
+ return result.filter(r=>r[5]!==0);
+}
 function revenue(income,y,chosen){
  const categories=groups(income,4);
  source.replaceChildren(...categories.map(c=>new Option(c.name,c.name)));
  const current=categories.find(c=>c.name===chosen)||categories.find(c=>c.name===feeName)||categories[0];
  source.value=current.name;
+ $('more').hidden=y!==2026;
+ for(const button of $('more').querySelectorAll('button')){
+   button.onclick=()=>revenue(income,y,button.textContent);
+   button.disabled=button.textContent===current.name;
+ }
  const detail=y===2026&&current.name===feeName;
  $('heading').textContent=y+' · '+current.name+' · '+money(current.v);
- $('explain').innerHTML=detail?'Expand a program to see the City’s <a href="https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/2c90a5d3-5598-4c02-abf2-169456c8f1f1/resource/7e700262-9e68-4fa8-97ab-2414a247d4f8/download/approved-operating-budget-summary-2026.xlsx">2026 workbook</a> entries. The two TTC “Fees, Svc Charges” lines match passenger revenue in the <a href="https://www.toronto.ca/legdocs/mmis/2026/bu/bgrd/backgroundfile-261509.pdf#page=26">TTC budget proposal, p. 26</a> to the nearest $1,000. Together they account for $1,054,507,418 in fares. Other TTC fees include non-fare income.':'Amounts show the program where the City recorded each revenue. Expand a program for its service area and exact amount. Fee line items are available for 2026 only.';
+ $('explain').innerHTML=detail?'Expand a program to see the City’s <a href="https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/2c90a5d3-5598-4c02-abf2-169456c8f1f1/resource/7e700262-9e68-4fa8-97ab-2414a247d4f8/download/approved-operating-budget-summary-2026.xlsx">2026 workbook</a> entries. The two TTC “Fees, Svc Charges” lines match passenger revenue in the <a href="https://www.toronto.ca/legdocs/mmis/2026/bu/bgrd/backgroundfile-261509.pdf#page=26">TTC budget proposal, p. 26</a> to the nearest $1,000. Together they account for $1,054,507,418 in fares. Toronto Building’s licences and permits appear separately.':'Amounts show the program where the City recorded each revenue. Expand a program for its service area and exact amount. The detailed revenue split is available for 2026 only.';
+ const expanded=y===2026&&current.items.some(r=>r[6]);
+ if(expanded)$('explain').textContent='These amounts are included in the City’s approved 2026 budget. Each program shows its original service and line item.';
+ if(y===2026&&current.name==='Fines & penalties')$('explain').innerHTML+=' The City records fines across several programs. <a href="https://www.toronto.ca/legdocs/mmis/2026/mpb/bgrd/backgroundfile-264740.pdf#page=31">Parking Tag Operations</a> budgets $155.58M in revenue. That figure covers the operation as a whole and is not added to these fines.';
  const list=$('list');list.replaceChildren();
  for(const p of groups(current.items,3)){
  let box=document.createElement('details'),title=document.createElement('summary'),num=document.createElement('span');
@@ -52,9 +73,10 @@ function revenue(income,y,chosen){
  let table=document.createElement('table');
  function row(k,v){let line=table.insertRow();line.insertCell().textContent=k;line.insertCell().textContent=exact(v)}
  row(p.items[0][2]+' · Total',p.v);
+ if(expanded){box.open=true;for(const r of p.items) row(r[6],r[5])}
  if(detail){
  let ttc=p.name.startsWith('TTC -');box.open=ttc;
- for(let [k,v] of Object.entries(fees[p.name]).sort((a,b)=>b[1]-a[1]))row(ttc?(k==='Fees, Svc Charges'?'Passenger fares · ':'Other TTC fees · ')+k:k,v)
+ for(let [k,v] of Object.entries(fees[p.name]).sort((a,b)=>b[1]-a[1]))if(!(p.name==='Toronto Building'&&k==='Licenses & Permits'))row(ttc?(k==='Fees, Svc Charges'?'Passenger fares · ':'Other TTC fees · ')+k:k,v)
  }
  box.append(table);list.append(box)
  }
@@ -88,7 +110,7 @@ document.addEventListener('click', event => {
 });
 function draw(){
 svg.replaceChildren();tip.hidden=true;
-let y=+year.value,all=data.filter(r=>r[0]===y),income=all.filter(r=>r[1]==='revenue'),expenses=all.filter(r=>r[1]==='expense'),a=expenses.filter(r=>!area.value||r[2]===area.value),R=sum(income),E=sum(expenses),T=sum(a),offset=sum(a.filter(r=>r[5]<0));
+let y=+year.value,all=data.filter(r=>r[0]===y),original=all.filter(r=>r[1]==='revenue'),income=y===2026?splitSources(original):original,expenses=all.filter(r=>r[1]==='expense'),a=expenses.filter(r=>!area.value||r[2]===area.value),R=sum(income),E=sum(expenses),T=sum(a),offset=sum(a.filter(r=>r[5]<0));
 $('rev').textContent=money(R);$('exp').textContent=money(E);$('selection').hidden=!area.value;$('sel').textContent=money(T);
 $('note').textContent=y>=2022?'The '+money(R-E)+' gap is not evidence of a surplus. Published spending omits part of Toronto Water’s capital reserve contribution.':y<=2012?'The source omits the property tax levy. The project estimates it as the amount needed to balance the budget.':y===2013?'Property tax includes other corporate revenues in 2013.':Math.abs(R-E)>1?'Reported spending exceeds funding by '+money(E-R)+'. The source totals are shown as published.':'The approved revenue and spending totals balance.';
 mode.parentElement.hidden=!!area.value;let grouped=!area.value&&!mode.selectedIndex;
@@ -98,7 +120,7 @@ revenue(income,y,source.value);
 if(y===2026){
  const f=S.find(n=>n.name===feeName),ttc=f.items.filter(r=>r[3].startsWith('TTC -'));
  const fares=ttc.reduce((s,r)=>s+fees[r[3]]['Fees, Svc Charges'],0);
- S.splice(S.indexOf(f),1,...[['TTC passenger fares',fares],['Other TTC fees',sum(ttc)-fares],['Non-TTC fees & licences',f.v-sum(ttc)]].map(([name,v])=>({name,v,source:feeName})));
+ S.splice(S.indexOf(f),1,...[['TTC passenger fares',fares],['Other TTC fees',sum(ttc)-fares],['Remaining fees & licences',f.v-sum(ttc)]].map(([name,v])=>({name,v,source:feeName})));
 }
 S.forEach((s,i)=>s.color=['#00735c','#13876a','#35906c','#409e85'][i%4]);X.forEach(x=>x.color='#48637b');
 for(let g of A){g.color=palette[g.name];let ps=groups(g.items,3);if(grouped&&ps.length>3){let items=ps.slice(2).flatMap(p=>p.items);ps=[...ps.slice(0,2),{name:'Other '+(ps.length-2)+' programs',items,v:sum(items),other:true}]}
@@ -106,10 +128,10 @@ for(let p of ps){p.area=g;p.color=g.color;P.push(p)}}
 const scale=485/city.v;
 function height(n){return Math.max(2,n.v*scale)}
 function pack(list,min,gap){return list.reduce((v,n)=>v+Math.max(min,height(n))+gap,0)-gap}
-let H=Math.max(665,pack(P,28,5),pack(X,55,8),pack(S,52,8),pack(A,64,10))+74;
+let H=Math.max(665,pack(P,28,5),pack(X,55,8),pack(S,44,5),pack(A,64,10))+74;
 svg.setAttribute('viewBox','0 0 1400 '+H);
 function place(list,x,min,gap,kind){let top=55+(H-70-pack(list,min,gap))/2;for(let n of list){let size=Math.max(min,height(n));Object.assign(n,{x,kind,h:height(n),y:top+size/2,height:size});n.out=n.in=n.y-n.h/2;nodes.push(n);top+=size+gap}}
-place(S,185,52,8,0);place([city],350,0,0,1);place(A,608,64,10,2);place(P,958,28,5,3);place(X,1190,55,8,4);
+place(S,185,44,5,0);place([city],350,0,0,1);place(A,608,64,10,2);place(P,958,28,5,3);place(X,1190,55,8,4);
 function link(u,v,value,color){
 if(value<=0)return;
 // Match the two vertical node edges exactly, even on steep or very wide flows.
