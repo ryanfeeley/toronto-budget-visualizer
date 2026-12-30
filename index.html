@@ -112,9 +112,15 @@ function place(list,x,min,gap,kind){let top=55+(H-70-pack(list,min,gap))/2;for(l
 place(S,185,52,8,0);place([city],350,0,0,1);place(A,608,64,10,2);place(P,958,28,5,3);place(X,1190,55,8,4);
 function link(u,v,value,color){
 if(value<=0)return;
-let w=value*scale;let x=u.x+9,z=v.x,m=(x+z)/2,b=u.out+w/2,c=v.in+w/2;
-u.out+=w;v.in+=w;
-let e=el('path',{d:'M'+x+' '+b+' C'+m+' '+b+' '+m+' '+c+' '+z+' '+c,stroke:color,'stroke-width':Math.max(.65,w),fill:'none'});
+// Match the two vertical node edges exactly, even on steep or very wide flows.
+const w=value*scale, x=u.x+9, z=v.x, m=(x+z)/2;
+const h=Math.max(.65,w), inset=(w-h)/2;
+const a=u.out+inset, b=v.in+inset;
+u.out+=w;
+v.in+=w;
+const d=`M ${x} ${a} C ${m} ${a} ${m} ${b} ${z} ${b}
+  V ${b+h} C ${m} ${b+h} ${m} ${a+h} ${x} ${a+h} Z`;
+const e=el('path',{d,fill:color,stroke:'none'});
 links.push({u,v,value,e})
 }
 S.forEach(s=>link(s,city,s.v,s.color));if(area.value)city.out+=(city.h-T*scale)/2;
