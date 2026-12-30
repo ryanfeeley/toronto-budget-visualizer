@@ -1,6 +1,6 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Toronto | Follow the operating budget</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#fafbf9;color:#132f48;font:15px/1.45 system-ui}main{max-width:1640px;margin:auto;padding:24px 3%}header,.controls,.stats,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{border-bottom:1px solid #cbd6df;padding-bottom:16px}small,label{font:bold 11px system-ui;letter-spacing:1.35px;text-transform:uppercase}h1{font:normal clamp(30px,3vw,46px) Georgia;margin:5px 0}.controls{gap:8px}select,button{font:500 14px system-ui;color:inherit;border:1px solid #c1cfd7;border-radius:7px;background:white;padding:9px;max-width:100%}select{display:block;margin-top:5px}label{max-width:100%}button{align-self:end;cursor:pointer}.stats{justify-content:flex-start;gap:4vw;margin:16px 0}b{display:block;font:600 29px system-ui;letter-spacing:-1px}p{color:#455d6e;margin:8px 0}#note{font-size:14px;max-width:510px;margin-left:auto;border-left:3px solid #d69e48;padding-left:14px}.chart{overflow:auto;background:white;border-block:1px solid #d9e2e7}svg{display:block;width:100%;min-width:1140px}text{font:13px system-ui;fill:#132f48;pointer-events:none;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}.head{font:bold 12px system-ui;letter-spacing:1.4px}.name{font-weight:600}.num{font-size:12px;fill:#38536a}.node{cursor:pointer}.node text{pointer-events:auto}.node:focus{outline:2px solid #214875}.dim{opacity:.12}path{opacity:.39}path.dim{opacity:.035}path.lit{opacity:.8}#tip{position:fixed;pointer-events:none;max-width:min(290px,90vw);background:#102e46;color:white;padding:11px 15px;border-radius:7px;box-shadow:0 5px 22px #1233;font-size:14px;white-space:pre-line;z-index:3}footer{font-size:13px;color:#466077;margin:14px 0}a{color:inherit}details{font-size:14px}summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #dee6ec;text-align:left}td:last-child,th:last-child{text-align:right}@media(max-width:1000px){#note{margin:0}.stats{gap:15px}b{font-size:23px}main{padding:14px}}
+*{box-sizing:border-box}body{margin:0;background:#fafbf9;color:#132f48;font:15px/1.45 system-ui}main{max-width:1640px;margin:auto;padding:24px 3%}header,.controls,.stats,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{border-bottom:1px solid #cbd6df;padding-bottom:16px}small,label{font:bold 11px system-ui;letter-spacing:1.35px;text-transform:uppercase}h1{font:normal clamp(30px,3vw,46px) Georgia;margin:5px 0}.controls{gap:8px}select,button{font:500 14px system-ui;color:inherit;border:1px solid #c1cfd7;border-radius:7px;background:white;padding:9px;max-width:100%}select{display:block;margin-top:5px}label{max-width:100%}button{align-self:end;cursor:pointer}.stats{justify-content:flex-start;gap:4vw;margin:16px 0}b{display:block;font:600 29px system-ui;letter-spacing:-1px}p{color:#455d6e;margin:8px 0}#note{font-size:14px;max-width:510px;margin-left:auto;border-left:3px solid #d69e48;padding-left:14px}.chart{overflow:auto;background:white;border-block:1px solid #d9e2e7}svg{display:block;width:100%;min-width:1140px}text{font:13px system-ui;fill:#132f48;pointer-events:none;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}.head{font:650 15px system-ui}.name{font-weight:600}.num{font-size:12px;fill:#38536a}.node{cursor:pointer}.node text{pointer-events:auto}.node:focus{outline:2px solid #214875}.dim{opacity:.12}path{opacity:.39}path.dim{opacity:.035}path.lit{opacity:.8}#tip{position:fixed;pointer-events:none;max-width:min(290px,90vw);background:#102e46;color:white;padding:11px 15px;border-radius:7px;box-shadow:0 5px 22px #1233;font-size:14px;white-space:pre-line;z-index:3}footer{font-size:13px;color:#466077;margin:14px 0}a{color:inherit}details{font-size:14px}summary{cursor:pointer;font-weight:600}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #dee6ec;text-align:left}td:last-child,th:last-child{text-align:right}@media(max-width:1000px){#note{margin:0}.stats{gap:15px}b{font-size:23px}main{padding:14px}}
 
 #funds{margin:24px 0;padding:22px;background:white;border:1px solid #d9e2e7;border-radius:10px}
 #funds h2{font:normal 29px Georgia;margin:0}#funds details{padding:9px 0;border-bottom:1px solid #e0e9e7}#funds summary{color:#075e50}#funds summary span{float:right;font-variant-numeric:tabular-nums;margin-left:8px}
@@ -130,14 +130,20 @@ let value=sum(p.items.filter(r=>r[4]===x.name));
 if(value<0){continue}
 else link(p,x,value,p.color)
 }
-['01   REVENUE','02   CITY','03   SERVICE AREAS','04   PROGRAMS','05   EXPENSES'].forEach((s,i)=>el('text',{x:[12,310,452,785,1207][i],y:28,class:'head'},s));
+const headings=['Revenue sources','Toronto','Service areas','Programs','Expense categories'];
+const columns=[S[0],city,A[0],P[0],X[0]];
+headings.forEach((label,i)=>{
+  const x=columns[i].x+4.5;
+  el('text',{x,y:26,class:'head','text-anchor':'middle'},label);
+  if(columns[i]===city) el('text',{x,y:44,class:'num','text-anchor':'middle'},year.value);
+});
 function wrap(name,max){let lines=[''];for(let word of name.split(' ')){if((lines.at(-1)+' '+word).length>max)lines.push(word);else lines[lines.length-1]=(lines.at(-1)+' '+word).trim()}return lines}
 for(let n of nodes){
 let {x,y,h,kind,name}=n,g=n.e=el('g',{class:'node',tabindex:0,'aria-label':name+' '+money(n.v)});
 el('rect',{x,y:y-h/2,width:9,height:h,rx:1,fill:n.color},'',g);
 let right=kind===4,tx=right?x+17:x-9,lines=wrap(name,kind===3?38:kind===2?25:24);
 if(kind===3&&lines.length>1&&n.height<32)lines=[name.slice(0,35)+'…'];
-if(kind===1)lines=['Toronto',year.value];else if(kind!==3||n.height>=50)lines.push(money(n.v));
+if(kind===1)lines=[];else if(kind!==3||n.height>=50)lines.push(money(n.v));
 lines.forEach((s,j)=>el('text',{x:tx,y:y+4+16*(j-(lines.length-1)/2),'text-anchor':right?'start':'end',class:s.includes('$')?'num':'name'},s,g));
 }
 let active;
