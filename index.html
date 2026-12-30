@@ -6,6 +6,13 @@
 #funds h2{font:normal 29px Georgia;margin:0}#funds details{padding:9px 0;border-bottom:1px solid #e0e9e7}#funds summary{color:#075e50}#funds summary span{float:right;font-variant-numeric:tabular-nums;margin-left:8px}
 .bar{height:5px;background:#e7f2ef;margin-top:7px}.bar div{height:100%;background:#13876a}
 #funds td{font-size:13px}#funds td:last-child{white-space:nowrap}#funds p{font-size:14px}#funds header{gap:15px}a{color:#076657}
+summary{cursor:pointer}
+@media (prefers-reduced-motion:no-preference){
+  #plot .node,#plot path{transition:opacity 125ms ease-out}
+  #plot path.lit{transition-duration:85ms}
+  #tip{transition:opacity 95ms ease-out}
+  #tip[hidden]{display:block;opacity:0;visibility:hidden;transition:opacity 95ms ease-out,visibility 0s 95ms}
+}
 </style>
 <main><header><div><small>City of Toronto / Approved operating budget</small><h1>Where the money goes</h1></div>
 <div class=controls><label>Year<select id=year></select></label><label>Service area<select id=area></select></label><label>Programs<select id=mode><option>Grouped</option><option>Show all</option></select></label><button id=reset>Reset</button></div></header>
@@ -52,6 +59,33 @@ function revenue(income,y,chosen){
  box.append(table);list.append(box)
  }
 }
+// Keep native disclosure semantics and reverse from the current height on repeated clicks.
+const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+const running = new WeakMap();
+document.addEventListener('click', event => {
+  const summary = event.target.closest('summary');
+  if (!summary || event.defaultPrevented) return;
+  const box = summary.parentElement;
+  const previous = running.get(box);
+  if (!motion.matches && !previous) return;
+  event.preventDefault();
+  const expand = previous ? !previous.expand : !box.open;
+  const from = box.getBoundingClientRect().height;
+  previous?.animation.cancel();
+  box.open = expand;
+  const to = box.getBoundingClientRect().height;
+  box.open = true;
+  const animation = box.animate(
+    [{height:from+'px',overflow:'clip'}, {height:to+'px',overflow:'clip'}],
+    {duration:motion.matches ? (expand ? 185 : 145) : 0,easing:'cubic-bezier(.22,.75,.35,1)'}
+  );
+  running.set(box,{animation,expand});
+  animation.onfinish = () => {
+    if (running.get(box)?.animation !== animation) return;
+    box.open = expand;
+    running.delete(box);
+  };
+});
 function draw(){
 svg.replaceChildren();tip.hidden=true;
 let y=+year.value,all=data.filter(r=>r[0]===y),income=all.filter(r=>r[1]==='revenue'),expenses=all.filter(r=>r[1]==='expense'),a=expenses.filter(r=>!area.value||r[2]===area.value),R=sum(income),E=sum(expenses),T=sum(a),offset=sum(a.filter(r=>r[5]<0));
@@ -100,15 +134,17 @@ if(kind===3&&lines.length>1&&n.height<32)lines=[name.slice(0,35)+'…'];
 if(kind===1)lines=['Toronto',year.value];else if(kind!==3||n.height>=50)lines.push(money(n.v));
 lines.forEach((s,j)=>el('text',{x:tx,y:y+4+16*(j-(lines.length-1)/2),'text-anchor':right?'start':'end',class:s.includes('$')?'num':'name'},s,g));
 }
-function clear(){tip.hidden=true;for(let t of [...nodes,...links])t.e.classList.remove('dim','lit')}
+let active;
+function clear(){active=null;tip.hidden=true;for(let t of [...nodes,...links])t.e.classList.remove('dim','lit')}
 function show(ev,t){
-clear();let n=t.u?(t.u===city?t.v:t.u):t;
+if(active!==t){
+clear();active=t;let n=t.u?(t.u===city?t.v:t.u):t;
 let selected=new Set([n]),edges=new Set();
 function walk(q,forward){if(q===city)return;for(let l of links)if((forward?l.u:l.v)===q){let other=forward?l.v:l.u;edges.add(l);if(!selected.has(other)){selected.add(other);walk(other,forward)}}}
 if(n!==city){walk(n,true);walk(n,false);nodes.forEach(k=>k.e.classList.toggle('dim',!selected.has(k)));links.forEach(l=>l.e.classList.add(edges.has(l)?'lit':'dim'))}
 let val=t.u?t.value:n.v,base=t.u?t.u.v:n.kind===0?R:T;
 tip.textContent=n===city?'Toronto '+y+'\nRevenue '+exact(R)+'\nSpending '+exact(E):(t.u?t.u.name+' → '+t.v.name:n.name)+'\n'+exact(val)+'\n'+(100*val/base).toFixed(2)+'% of '+(t.u?(t.u===city?'city budget (larger total)':t.u.name):n.kind===0?'revenue':'shown spending');
-tip.hidden=false;let r=t.e.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,(ev.clientX||r.x)+14))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,(ev.clientY||r.y)+15))+'px'
+tip.hidden=false;}let r=t.e.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,(ev.clientX||r.x)+14))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,(ev.clientY||r.y)+15))+'px'
 }
 for(let t of [...nodes,...links]){
 let e=t.e;e.onpointermove=e.onfocus=ev=>show(ev,t);e.onpointerleave=e.onblur=clear;
