@@ -217,10 +217,25 @@ function walk(q,forward){if(q===city)return;for(let l of links)if((forward?l.u:l
 if(n!==city){walk(n,true);walk(n,false);nodes.forEach(k=>k.e.classList.toggle('dim',!selected.has(k)));edges.forEach(l=>l.particles());links.forEach(l=>l.e.classList.add(edges.has(l)?'lit':'dim'))}
 let val=t.u?t.value:n.v,base=t.u?t.u.v:n.kind===0?R:T;
 tip.textContent=n===city?'Toronto '+y+'\nRevenue '+exact(R)+'\nSpending '+exact(E):(t.u?t.u.name+' → '+t.v.name:n.name)+'\n'+exact(val)+'\n'+(100*val/base).toFixed(2)+'% of '+(t.u?(t.u===city?'city budget (larger total)':t.u.name):n.kind===0?'revenue':'shown spending');
-tip.hidden=false;}let r=t.e.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,(ev.clientX||r.x)+14))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,(ev.clientY||r.y)+15))+'px'
+tip.hidden=false;}
+positionTip(ev,t);
 }
+function positionTip(ev,t){
+const r=t.e.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,(ev.clientX||r.x)+14))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,(ev.clientY||r.y)+15))+'px'
+}
+// Keep the current flow across gaps and the shared city bar.
+svg.onpointerleave=clear;
+svg.onpointermove=ev=>{
+  if(active&&(ev.target===svg||city.e.contains(ev.target)))positionTip(ev,active);
+};
 for(let t of [...nodes,...links]){
-let e=t.e;e.onpointermove=e.onfocus=ev=>show(ev,t);e.onpointerleave=e.onblur=clear;
+const e=t.e;
+e.onfocus=ev=>show(ev,t);
+e.onblur=()=>{if(active===t&&!svg.matches(':hover'))clear()};
+e.onpointermove=ev=>{
+  if(t===city&&active)return;
+  show(ev,t);
+};
 e.onclick=ev=>{if(t.kind===0){clear();revenue(income,y,t.source||t.name);$('funds').scrollIntoView()}else if(t.kind===2||t.other){area.value=t.other?t.area.name:area.value?'':t.name;draw()}else show(ev,t)};
 e.onkeydown=ev=>{if(ev.key==='Enter')e.onclick(ev);if(ev.key==='Escape')clear()}
 }
