@@ -13,7 +13,21 @@ summary{cursor:pointer}
   #tip{transition:opacity 95ms ease-out}
   #tip[hidden]{display:block;opacity:0;visibility:hidden;transition:opacity 95ms ease-out,visibility 0s 95ms}
 }
-#more{margin:12px 0}#more button{margin:2px}#more button:disabled{background:#006957;color:white;cursor:default}</style>
+#more{margin:12px 0}#more button{margin:2px}#more button:disabled{background:#006957;color:white;cursor:default}
+.direction,.current{pointer-events:none}
+.current{opacity:0}
+path.lit + .current{opacity:1}
+.current polyline{offset-anchor:0 0;offset-rotate:auto;offset-distance:var(--start)}
+@media (prefers-reduced-motion:no-preference){
+  .current{transition:opacity 135ms ease-out}
+  path.lit + .current polyline{animation:travel var(--period) linear var(--delay) infinite}
+  @keyframes travel{
+    0%{offset-distance:0%;opacity:0}
+    9%,91%{opacity:1}
+    100%{offset-distance:100%;opacity:0}
+  }
+}
+</style>
 <main><header><h1>Toronto’s Money Flow</h1>
 <div class=controls><label>Year<select id=year></select></label><label>Service area<select id=area></select></label><label>Programs<select id=mode><option>Grouped</option><option>Show all</option></select></label><button id=reset>Reset</button></div></header>
 <div class=stats><div style="color:#027361"><small>City revenue</small><b id=rev></b></div><div><small>Reported spending</small><b id=exp></b></div><div id=selection><small>Selected spending</small><b id=sel></b></div><p id=note></p></div>
@@ -143,6 +157,18 @@ v.in+=w;
 const d=`M ${x} ${a} C ${m} ${a} ${m} ${b} ${z} ${b}
   V ${b+h} C ${m} ${b+h} ${m} ${a+h} ${x} ${a+h} Z`;
 const e=el('path',{d,fill:color,stroke:'none'});
+// Bound the usable width by the steepest slope of this cubic.
+const thickness=h/Math.hypot(1,2*(b-a)/(z-x));
+if(thickness>=15){
+ const lane=el('g',{class:'current',fill:'none',stroke:'white','stroke-opacity':.78,'stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+ const midA=a+h/2,midB=b+h/2;
+ const route=`M ${x} ${midA} C ${m} ${midA} ${m} ${midB} ${z} ${midB}`;
+ const length=Math.hypot(z-x,b-a), count=Math.max(2,Math.round(length/90));
+ for(let i=0;i<count;i++){
+   const start=(i+.5)/count,period=length/54;
+   el('polyline',{points:'-2,-4 2,0 -2,4',style:`offset-path:path("${route}");--start:${start*100}%;--period:${period}s;--delay:${-start*period}s`},'',lane);
+ }
+}
 links.push({u,v,value,e})
 }
 S.forEach(s=>link(s,city,s.v,s.color));if(area.value)city.out+=(city.h-T*scale)/2;
@@ -159,6 +185,11 @@ headings.forEach((label,i)=>{
   el('text',{x,y:26,class:'head','text-anchor':'middle'},label);
   if(columns[i]===city) el('text',{x,y:44,class:'num','text-anchor':'middle'},year.value);
 });
+const labels=Array.from(svg.querySelectorAll('.head'),t=>t.getBBox());
+for(let i=1;i<labels.length;i++){
+ const prev=labels[i-1],x=(prev.x+prev.width+labels[i].x)/2;
+ el('polyline',{class:'direction',points:'-10,0 10,0 5,-5 10,0 5,5',transform:`translate(${x} 21)`,stroke:'#77959e','stroke-width':1.6,'stroke-linejoin':'round','stroke-linecap':'round',fill:'none','aria-hidden':'true'});
+}
 function wrap(name,max){let lines=[''];for(let word of name.split(' ')){if((lines.at(-1)+' '+word).length>max)lines.push(word);else lines[lines.length-1]=(lines.at(-1)+' '+word).trim()}return lines}
 for(let n of nodes){
 let {x,y,h,kind,name}=n,g=n.e=el('g',{class:'node',tabindex:0,'aria-label':name+' '+money(n.v)});
