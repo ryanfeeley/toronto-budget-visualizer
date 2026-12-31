@@ -17,10 +17,10 @@ summary{cursor:pointer}
 .direction,.current{pointer-events:none}
 .current{opacity:0}
 path.lit + .current{opacity:1}
-.current polyline{offset-anchor:0 0;offset-rotate:auto;offset-distance:var(--start)}
+.current circle{offset-anchor:0 0;offset-rotate:0deg;offset-distance:var(--start)}
 @media (prefers-reduced-motion:no-preference){
   .current{transition:opacity 135ms ease-out}
-  path.lit + .current polyline{animation:travel var(--period) linear var(--delay) infinite}
+  path.lit + .current circle{animation:travel var(--period) linear var(--delay) infinite}
   @keyframes travel{
     0%{offset-distance:0%;opacity:0}
     9%,91%{opacity:1}
@@ -159,17 +159,25 @@ const d=`M ${x} ${a} C ${m} ${a} ${m} ${b} ${z} ${b}
 const e=el('path',{d,fill:color,stroke:'none'});
 // Bound the usable width by the steepest slope of this cubic.
 const thickness=h/Math.hypot(1,2*(b-a)/(z-x));
-if(thickness>=15){
- const lane=el('g',{class:'current',fill:'none',stroke:'white','stroke-opacity':.78,'stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+// Build particles only when the ribbon first lights up.
+function particles(){
+ if(e.nextElementSibling?.classList.contains('current'))return;
+ const narrow=thickness<3;
+ const radius=narrow ? .75:Math.min(1.5,1+thickness/40);
+ const lane=el('g',{class:'current',fill:narrow?'#102e46':'white',stroke:'white',
+   'stroke-opacity':narrow ? .88:.28,'stroke-width':narrow ? .85:1.2,'paint-order':'stroke','aria-hidden':'true'});
+ e.after(lane);
  const midA=a+h/2,midB=b+h/2;
  const route=`M ${x} ${midA} C ${m} ${midA} ${m} ${midB} ${z} ${midB}`;
- const length=Math.hypot(z-x,b-a), count=Math.max(2,Math.round(length/90));
+ const guide=document.createElementNS(svg.namespaceURI,'path');
+ guide.setAttribute('d',route);
+ const length=guide.getTotalLength(),count=Math.max(2,Math.round(length/50));
  for(let i=0;i<count;i++){
    const start=(i+.5)/count,period=length/54;
-   el('polyline',{points:'-2,-4 2,0 -2,4',style:`offset-path:path("${route}");--start:${start*100}%;--period:${period}s;--delay:${-start*period}s`},'',lane);
+   el('circle',{r:radius,style:`offset-path:path("${route}");--start:${start*100}%;--period:${period}s;--delay:${-start*period}s`},'',lane);
  }
 }
-links.push({u,v,value,e})
+links.push({u,v,value,e,particles})
 }
 S.forEach(s=>link(s,city,s.v,s.color));if(area.value)city.out+=(city.h-T*scale)/2;
 A.forEach(g=>link(city,g,g.v,g.color));P.forEach(p=>link(p.area,p,p.v,p.color));
@@ -206,7 +214,7 @@ if(active!==t){
 clear();active=t;let n=t.u?(t.u===city?t.v:t.u):t;
 let selected=new Set([n]),edges=new Set();
 function walk(q,forward){if(q===city)return;for(let l of links)if((forward?l.u:l.v)===q){let other=forward?l.v:l.u;edges.add(l);if(!selected.has(other)){selected.add(other);walk(other,forward)}}}
-if(n!==city){walk(n,true);walk(n,false);nodes.forEach(k=>k.e.classList.toggle('dim',!selected.has(k)));links.forEach(l=>l.e.classList.add(edges.has(l)?'lit':'dim'))}
+if(n!==city){walk(n,true);walk(n,false);nodes.forEach(k=>k.e.classList.toggle('dim',!selected.has(k)));edges.forEach(l=>l.particles());links.forEach(l=>l.e.classList.add(edges.has(l)?'lit':'dim'))}
 let val=t.u?t.value:n.v,base=t.u?t.u.v:n.kind===0?R:T;
 tip.textContent=n===city?'Toronto '+y+'\nRevenue '+exact(R)+'\nSpending '+exact(E):(t.u?t.u.name+' → '+t.v.name:n.name)+'\n'+exact(val)+'\n'+(100*val/base).toFixed(2)+'% of '+(t.u?(t.u===city?'city budget (larger total)':t.u.name):n.kind===0?'revenue':'shown spending');
 tip.hidden=false;}let r=t.e.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,(ev.clientX||r.x)+14))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,(ev.clientY||r.y)+15))+'px'
